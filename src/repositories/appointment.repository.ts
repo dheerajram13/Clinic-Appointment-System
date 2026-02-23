@@ -69,26 +69,15 @@ export function listAppointmentsByClinician(
   from: string,
   to?: string,
 ): AppointmentRow[] {
-  if (to) {
-    return db
-      .prepare<[string, string, string], AppointmentRow>(
-        `SELECT * FROM appointments
-         WHERE clinician_id = ?
-           AND start_time >= ?
-           AND start_time <= ?
-         ORDER BY start_time ASC`,
-      )
-      .all(clinicianId, from, to);
-  }
-
   return db
-    .prepare<[string, string], AppointmentRow>(
+    .prepare<unknown[], AppointmentRow>(
       `SELECT * FROM appointments
        WHERE clinician_id = ?
          AND start_time >= ?
+         ${to ? 'AND start_time <= ?' : ''}
        ORDER BY start_time ASC`,
     )
-    .all(clinicianId, from);
+    .all(...([clinicianId, from, ...(to ? [to] : [])]));
 }
 
 export function listAllAppointments(
@@ -99,45 +88,25 @@ export function listAllAppointments(
   limit = 20,
 ): { rows: AppointmentRow[]; total: number } {
   const offset = (page - 1) * limit;
-
-  if (to) {
-    const total = (
-      db
-        .prepare<[string, string], { count: number }>(
-          `SELECT COUNT(*) as count FROM appointments
-           WHERE start_time >= ? AND start_time <= ?`,
-        )
-        .get(from, to) as { count: number }
-    ).count;
-
-    const rows = db
-      .prepare<[string, string, number, number], AppointmentRow>(
-        `SELECT * FROM appointments
-         WHERE start_time >= ? AND start_time <= ?
-         ORDER BY start_time ASC
-         LIMIT ? OFFSET ?`,
-      )
-      .all(from, to, limit, offset);
-
-    return { rows, total };
-  }
+  const toClause = to ? 'AND start_time <= ?' : '';
+  const baseParams = [from, ...(to ? [to] : [])];
 
   const total = (
     db
-      .prepare<[string], { count: number }>(
-        `SELECT COUNT(*) as count FROM appointments WHERE start_time >= ?`,
+      .prepare<unknown[], { count: number }>(
+        `SELECT COUNT(*) as count FROM appointments WHERE start_time >= ? ${toClause}`,
       )
-      .get(from) as { count: number }
+      .get(...baseParams) as { count: number }
   ).count;
 
   const rows = db
-    .prepare<[string, number, number], AppointmentRow>(
+    .prepare<unknown[], AppointmentRow>(
       `SELECT * FROM appointments
-       WHERE start_time >= ?
+       WHERE start_time >= ? ${toClause}
        ORDER BY start_time ASC
        LIMIT ? OFFSET ?`,
     )
-    .all(from, limit, offset);
+    .all(...baseParams, limit, offset);
 
   return { rows, total };
 }

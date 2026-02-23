@@ -1,9 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { dateRangeSchema } from '../schemas/common.schema';
-import { getClinicianAppointments } from '../services/appointment.service';
-import { findClinicianById } from '../repositories/clinician.repository';
-import { getDb } from '../db/client';
+import { getClinicianById, getClinicianAppointments } from '../services/appointment.service';
 
 // GET /api/v1/clinicians/:id/appointments  (role: clinician | admin)
 export async function getClinicianSchedule(
@@ -14,7 +12,7 @@ export async function getClinicianSchedule(
   try {
     const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
 
-    const clinician = findClinicianById(getDb(), id);
+    const clinician = getClinicianById(id);
     if (!clinician) {
       res.status(404).json({
         error:   'Not Found',

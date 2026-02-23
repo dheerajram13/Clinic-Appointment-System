@@ -9,7 +9,7 @@ import {
   type AppointmentRow,
 } from '../repositories/appointment.repository';
 import { upsertPatientByEmail } from '../repositories/patient.repository';
-import { upsertClinicianByEmail } from '../repositories/clinician.repository';
+import { upsertClinicianByEmail, findClinicianById } from '../repositories/clinician.repository';
 
 export class ConflictError extends Error {
   constructor(message: string) {
@@ -30,23 +30,6 @@ export function mapRowToResponse(row: AppointmentRow) {
   };
 }
 
-/**
- * CONCURRENCY SAFETY:
- *
- * All steps (upsert patient, upsert clinician, overlap check, insert) run inside
- * a single db.transaction(), which maps to SQLite BEGIN IMMEDIATE. This acquires
- * an exclusive write lock BEFORE any reads, eliminating the TOCTOU race condition
- * between the overlap check and the insert.
- *
- * better-sqlite3 is fully synchronous — no await gaps exist where another request
- * could interleave within the same Node.js process.
- *
- * Combined with WAL journal mode (multiple readers, one writer, no blocking),
- * this is fully concurrency-safe for a single-process deployment.
- *
- * For horizontal scaling (multiple Node processes), a distributed lock (e.g.
- * Redis SETNX per clinician_id) or a serialization queue would be needed.
- */
 export function createAppointment(input: CreateAppointmentInput) {
   const db = getDb();
 
@@ -74,6 +57,10 @@ export function createAppointment(input: CreateAppointmentInput) {
   });
 
   return mapRowToResponse(createTx());
+}
+
+export function getClinicianById(id: string) {
+  return findClinicianById(getDb(), id);
 }
 
 export function getClinicianAppointments(
