@@ -1,0 +1,37 @@
+services:
+  api:
+    build:
+      context: .
+      target: production
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      # SQLite file path inside the container (mapped to ./data/clinic.db on the host)
+      DB_PATH: /data/clinic.db
+    volumes:
+      # Bind mount: ./data on host → /data in container
+      # The .db file is directly visible on your machine at ./data/clinic.db
+      - ./data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  sqlite-web:
+    image: coleifer/sqlite-web
+    platform: linux/amd64
+    ports:
+      - "8080:8080"
+    environment:
+      SQLITE_DATABASE: /data/clinic.db
+    volumes:
+      # Same bind mount — reads the live DB file the api writes to
+      - ./data:/data
+    depends_on:
+      - api
+    restart: unless-stopped
