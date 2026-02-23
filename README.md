@@ -116,11 +116,8 @@ curl "http://localhost:3000/api/v1/clinicians/<clinician-id>/appointments?from=2
 
 ## Design Decisions & Trade-offs
 
-### SQLite with `better-sqlite3`
-Synchronous API eliminates async complexity. SQLite with WAL journal mode supports concurrent reads and a single writer, which is sufficient for the scope of this challenge.
-
 ### Concurrency safety
-The overlap check and appointment insert run inside a single `db.transaction()`, which maps to SQLite `BEGIN IMMEDIATE`. This acquires an exclusive write lock before any reads, preventing the TOCTOU race condition where two concurrent requests could both pass the overlap check. Because `better-sqlite3` is synchronous, there are no `await` points where another request can interleave within the same process.
+The overlap check and appointment insert run inside a single `db.transaction()`, which maps to SQLite `BEGIN IMMEDIATE`. This acquires an exclusive write lock before any reads, preventing the TOCTOU race condition where two concurrent requests could both pass the overlap check. 
 
 **Limitation**: This approach is safe for a single Node.js process. Horizontal scaling (multiple processes or containers sharing the same SQLite file) would require a distributed lock (e.g. Redis `SETNX` per `clinician_id`) or switching to a database with row-level locking (e.g. PostgreSQL with `SELECT ... FOR UPDATE`).
 
@@ -136,5 +133,4 @@ Roles are read from the `X-Role` header (values: `patient | clinician | admin`).
 ### ISO 8601 dates as TEXT in SQLite
 SQLite has no native datetime type. Storing ISO 8601 strings works correctly because they sort lexicographically in the same order as their chronological order, making `<`, `>`, `BETWEEN` comparisons valid in SQL without any conversion.
 
-### No soft-delete
-The challenge does not require a delete endpoint. Adding `is_deleted` would be unnecessary complexity.
+
