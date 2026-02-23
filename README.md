@@ -41,7 +41,7 @@ SQLite data is persisted via a bind mount at `./data` (mapped to `/data` in the 
 npm test
 ```
 
-All tests use an in-memory SQLite database (`DB_PATH=:memory:`) — no setup needed.
+All tests use an in-memory SQLite database
 
 For coverage:
 
@@ -74,8 +74,8 @@ curl -X POST http://localhost:3000/api/v1/appointments \
   -H "Content-Type: application/json" \
   -H "X-Role: patient" \
   -d '{
-    "patientName":    "Alice Smith",
-    "patientEmail":   "alice@example.com",
+    "patientName":    "Dheeraj",
+    "patientEmail":   "dheeraj@example.com",
     "clinicianName":  "Dr. Bob Jones",
     "clinicianEmail": "bob@clinic.com",
     "start": "2026-03-01T09:00:00Z",
@@ -117,7 +117,7 @@ curl "http://localhost:3000/api/v1/clinicians/<clinician-id>/appointments?from=2
 ## Design Decisions & Trade-offs
 
 ### Concurrency safety
-The overlap check and appointment insert run inside a single `db.transaction()`, which maps to SQLite `BEGIN IMMEDIATE`. This acquires an exclusive write lock before any reads, preventing the TOCTOU race condition where two concurrent requests could both pass the overlap check. 
+The overlap check and appointment insert run inside a single `db.transaction()`, which maps to SQLite `BEGIN IMMEDIATE`. This acquires an exclusive write lock before any reads, preventing the race condition where two concurrent requests could both pass the overlap check. 
 
 **Limitation**: This approach is safe for a single Node.js process. Horizontal scaling (multiple processes or containers sharing the same SQLite file) would require a distributed lock (e.g. Redis `SETNX` per `clinician_id`) or switching to a database with row-level locking (e.g. PostgreSQL with `SELECT ... FOR UPDATE`).
 
